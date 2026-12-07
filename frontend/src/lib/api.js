@@ -1,3 +1,8 @@
+import {
+  getStaticFacultyBySlug,
+  getStaticFacultyDirectory,
+} from "./faculty-static";
+
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/+$/, "");
 
 export class ApiError extends Error {
@@ -83,11 +88,36 @@ export function getFacultyProfile() {
 }
 
 export function getFacultyDirectory() {
-  return apiRequest("/faculty/directory.php");
+  if (!API_BASE_URL) {
+    return Promise.resolve({ faculties: getStaticFacultyDirectory() });
+  }
+
+  return apiRequest("/faculty/directory.php").catch((error) => {
+    const fallback = getStaticFacultyDirectory();
+    if (fallback.length > 0) {
+      return { faculties: fallback };
+    }
+    throw error;
+  });
 }
 
 export function getFacultyBySlug(slug) {
-  return apiRequest(`/faculty/directory.php?slug=${encodeURIComponent(slug)}`);
+  if (!API_BASE_URL) {
+    const faculty = getStaticFacultyBySlug(slug);
+    return faculty
+      ? Promise.resolve({ faculty })
+      : Promise.reject(new ApiError("Faculty profile was not found.", 404));
+  }
+
+  return apiRequest(
+    `/faculty/directory.php?slug=${encodeURIComponent(slug)}`,
+  ).catch((error) => {
+    const faculty = getStaticFacultyBySlug(slug);
+    if (faculty) {
+      return { faculty };
+    }
+    throw error;
+  });
 }
 
 export function getCurrentSession() {
